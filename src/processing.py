@@ -24,23 +24,33 @@ class DataProcessor:
 
     # Загрузка
     def load_purchases(self):
-        """Загружает данные: сначала пробует БД, если не выходит — читает CSV."""
-        try:
-            # Пробуем получить данные из БД
-            self.raw = self._fetch_from_db()
-            
-            # Сохраняем в CSV
-            self.raw.to_csv(self.purchases_path, index=False)
-            print(f"Данные успешно выгружены из БД и сохранены в {self.purchases_path}")
-            
-        except Exception as e:
-            # При неудавшемся подключении к БД читаем CSV, если есть
-            print(f"Не удалось подключиться к БД ({e}).")
-            if os.path.exists(self.purchases_path):
-                self.raw = pd.read_csv(self.purchases_path, parse_dates=["order_dt", "order_ts"])
-            else:
-                raise RuntimeError("Нет доступа к БД, и локальный CSV-файл не найден.")
-        
+        """Загружает данные из локального CSV или базы данных."""
+        csv_path = Path(self.purchases_path)
+
+        if csv_path.is_file():
+            self.raw = pd.read_csv(
+                csv_path,
+                parse_dates=["order_dt", "order_ts"]
+            )
+            print(f"Данные загружены из {csv_path}")
+            return self.raw
+
+        required_vars = ["DB_USER", "DB_PWD", "DB_HOST", "DB_PORT", "DB_NAME"]
+
+        if not all(os.getenv(var) for var in required_vars):
+            raise RuntimeError(
+                "Локальный CSV не найден, параметры подключения к БД не заданы."
+            )
+
+        self.raw = self._fetch_from_db()
+
+        self.raw["order_dt"] = pd.to_datetime(self.raw["order_dt"])
+        self.raw["order_ts"] = pd.to_datetime(self.raw["order_ts"])
+
+        csv_path.parent.mkdir(parents=True, exist_ok=True)
+        self.raw.to_csv(csv_path, index=False)
+
+        print(f"Данные выгружены из БД и сохранены в {csv_path}")
         return self.raw
 
     def load_tenge_rates(self):
