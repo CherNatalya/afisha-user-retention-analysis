@@ -1,11 +1,9 @@
 """Модуль обработки и анализа данных Яндекс Афиши."""
 import os
-import numpy as np
 import pandas as pd
 from dotenv import load_dotenv
 from phik import phik_matrix
 from sqlalchemy import create_engine
-import urllib.request
 
 # Загружаем переменные окружения из .env
 load_dotenv()
